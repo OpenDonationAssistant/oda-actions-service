@@ -12,9 +12,11 @@ import io.micronaut.security.rules.SecurityRule;
 import io.micronaut.serde.annotation.Serdeable;
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import jakarta.annotation.Nullable;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -35,7 +37,9 @@ public interface AddActionApi {
     description = "Actions successfully created",
     content = @Content(
       mediaType = "application/json",
-      schema = @Schema(implementation = AddActionResult.class)
+      array = @ArraySchema(
+        schema = @Schema(implementation = AddActionResult.class)
+      )
     )
   )
   public default CompletableFuture<
@@ -84,6 +88,7 @@ public interface AddActionApi {
     String game,
     @NotNull Amount price,
     @NotNull Map<String, Object> payload,
-    @Valid List<ActionParameter> parameters
+    @Valid List<ActionParameter> parameters,
+    @Nullable String provider
   ) {}
 }

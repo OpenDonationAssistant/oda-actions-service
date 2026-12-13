@@ -64,17 +64,15 @@ public class DisableActions
     String ownerId,
     DisableActionsCommand command
   ) {
-    final List<Action> actions = new ArrayList<>();
     if (command.ids() != null) {
-      actions.addAll(
-        command
-          .ids()
-          .stream()
-          .flatMap(id -> {
-            return repository.findByIdAndRecipientId(id, ownerId).stream();
-          })
-          .toList()
-      );
+      return command
+        .ids()
+        .stream()
+        .distinct()
+        .flatMap(id -> {
+          return repository.findByIdAndRecipientId(id, ownerId).stream();
+        })
+        .toList();
     }
     PredicateSpecification<ActionData> spec = (root, builder) -> {
       final ArrayList<Predicate> conditions = new ArrayList<>();
@@ -92,7 +90,6 @@ public class DisableActions
         ? builder.isTrue(builder.literal(true))
         : builder.and(conditions.toArray(new Predicate[conditions.size()]));
     };
-    actions.addAll(repository.findAll(spec));
-    return actions;
+    return repository.findAll(spec);
   }
 }

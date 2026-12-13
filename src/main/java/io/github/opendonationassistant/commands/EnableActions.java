@@ -41,7 +41,7 @@ public class EnableActions extends BaseController implements EnableActionsApi {
     }
     String ownerId = ownerIdOpt.get();
     log.info(
-      "Received DisableActionsCommand",
+      "Received EnableActionsCommand",
       Map.of("command", command, "recipientId", ownerId)
     );
     Optional<List<String>> idsOpt = Optional.ofNullable(command.ids());
@@ -65,17 +65,15 @@ public class EnableActions extends BaseController implements EnableActionsApi {
     String ownerId,
     EnableActionsCommand command
   ) {
-    final List<Action> actions = new ArrayList<>();
     if (command.ids() != null) {
-      actions.addAll(
-        command
-          .ids()
-          .stream()
-          .flatMap(id -> {
-            return repository.findByIdAndRecipientId(id, ownerId).stream();
-          })
-          .toList()
-      );
+      return command
+        .ids()
+        .stream()
+        .distinct()
+        .flatMap(id -> {
+          return repository.findByIdAndRecipientId(id, ownerId).stream();
+        })
+        .toList();
     }
     PredicateSpecification<ActionData> spec = (root, builder) -> {
       final ArrayList<Predicate> conditions = new ArrayList<>();
@@ -93,7 +91,6 @@ public class EnableActions extends BaseController implements EnableActionsApi {
         ? builder.isTrue(builder.literal(true))
         : builder.and(conditions.toArray(new Predicate[conditions.size()]));
     };
-    actions.addAll(repository.findAll(spec));
-    return actions;
+    return repository.findAll(spec);
   }
 }

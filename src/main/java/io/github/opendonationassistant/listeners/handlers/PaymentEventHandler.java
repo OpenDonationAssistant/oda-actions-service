@@ -41,7 +41,7 @@ public class PaymentEventHandler extends AbstractMessageHandler<PaymentEvent> {
               action.id(),
               action.actionId(),
               action.amount(),
-              "DonationListener",
+              found.data().provider(),
               payment.nickname(),
               found.data().payload()
             )

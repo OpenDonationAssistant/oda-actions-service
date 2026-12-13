@@ -13,6 +13,7 @@ import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 @Controller
@@ -46,7 +47,10 @@ public class AddAction extends BaseController implements AddActionApi {
           .create(
             recipientId.get(),
             action.category(),
-            "DonationListener",
+            Optional.ofNullable(action.provider())
+              .map(String::trim)
+              .filter(it -> !it.isBlank())
+              .orElse("DonationListener"),
             action.name(),
             action.price(),
             action.game(),

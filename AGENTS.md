@@ -23,15 +23,17 @@ mvn -Dpackaging=native-image clean package  # GraalVM native image (CI uses this
 ```
 src/main/java/io/github/opendonationassistant/
   api/       # REST endpoint interfaces (@Controller interfaces with Swagger annotations + DTO records)
-  commands/  # Command implementations (AddAction, EnableActions, DisableActions, DeleteActions, LinkActions)
+  commands/  # Command implementations (AddAction, UpdateActions, EnableActions, DisableActions, DeleteActions, LinkActions)
   listeners/ # RabbitMQ event consumers (EventsListener → handlers)
   repository/ # Domain entities + data repositories (Action, ActionRequest, *Data, *Repository)
   view/      # Read-only query controllers (ActionController)
 ```
 
-- **API pattern**: Each endpoint is declared as a `@Controller` interface in `api/` with a `default` method that delegates to an abstract `execute()` method. The concrete implementation lives in `commands/` or `view/` and implements the interface.
+- **API pattern**: Each endpoint is declared as a `@Controller` interface in `api/` with a `default` method that delegates to an abstract `execute()` method. The concrete implementation lives in `commands/` or `view/` and implements the interface. `UpdateActionsApi` is the exception: it declares `updateActions()` directly and `UpdateActions` implements it.
 - **DTOs are records** annotated with `@Serdeable` and defined as nested records inside the API interfaces.
-- **Domain model**: `Action` wraps `ActionData` (a `@MappedEntity` record) and handles save/delete/enable/disable, each of which also sends a `ConfigCommand` via RabbitMQ to sync downstream services.
+- **Domain model**: `Action` wraps `ActionData` (a `@MappedEntity` record) and handles save/delete/enable/disable/update, each of which also sends a `ConfigCommand` via RabbitMQ to sync downstream services.
+- **Action providers**: `ActionData.provider` says who manages the action. `DonationListener` is the default: `add-actions` stores it when `provider` is absent or blank, which is what the DonationListener desktop app relies on. `streamer` marks actions managed from the console (oda-widget-page) — created through `add-actions` with `provider: "streamer"` and listed with `GET /actions?recipientId=<id>&provider=streamer`. `PaymentEventHandler` broadcasts a purchased action request with the stored provider, never a hardcoded one.
+- **`update-actions`** (`POST /actions/commands/update-actions`) takes `{"actions": [{"id", "name", "price", "category"}]}` and returns one `{success, message, action}` entry per item. Lookup is scoped by the owner id from the JWT, so an unknown or foreign id yields `success: false` with `"Action not found"` instead of failing the batch. A successful item persists the new name/price/category and sends `ConfigCommand.UpsertAction`.
 - **Event flow**: `EventsListener` consumes from the `action.events` RabbitMQ queue. `Application.rabbitConfiguration()` wires exchanges (`history`, `payments`) to this queue via `oda-rabbit-conf`.
 - **Shared code** comes from `oda-commons` (e.g., `BaseController`, `ODALogger`, `Amount`) and `oda-rabbit-conf` (event types, senders, `AMQPConfiguration`), both versioned by the `oda.version` property in `pom.xml`.
 
@@ -48,7 +50,7 @@ src/main/java/io/github/opendonationassistant/
 - `application-allinone.yml` is an alternate profile (DEBUG logging, postgres db-type).
 - Required env vars: `JDBC_URL`, `JDBC_USER`, `JDBC_PASSWORD`, `JWKS_URI` (Keycloak JWT signing key URL).
 - Security: JWT via Keycloak JWKS. `@Secured(SecurityRule.IS_AUTHENTICATED)` for write commands, `IS_ANONYMOUS` for reads.
-- **Deprecated endpoints**: Each command API exposes both kebab-case (`/actions/commands/add-actions`) and camelCase (`/actions/commands/addActions`) paths. The camelCase ones are `@Hidden` from Swagger but still active — keep both in sync.
+- **Deprecated endpoints**: `add-actions` and `delete-actions` expose both kebab-case (`/actions/commands/add-actions`, `/actions/commands/delete-actions`) and camelCase (`/actions/commands/addActions`, `/actions/commands/deleteActions`) paths. The camelCase ones are `@Hidden` from Swagger but still active — keep both in sync. `update-actions` has no camelCase twin.
 
 ## Testing
 
@@ -73,7 +75,7 @@ src/main/java/io/github/opendonationassistant/
 ## Gotchas
 
 - **NullAway is strict**: any unannotated nullable parameter/field will fail compilation. Always annotate with `@Nonnull`/`@Nullable`.
-- **`Action.enable()`/`disable()`** send different RabbitMQ commands: enable → `UpsertAction`, disable → `DeleteAction`.
+- **`Action.enable()`/`disable()`** send different RabbitMQ commands: enable → `UpsertAction`, disable → `DeleteAction`. Both accept either `{"ids": [...]}`, which toggles exactly those actions (owner-scoped, de-duplicated, never widened to the whole recipient), or game/category/provider filters with no `ids`; a filter-only body with no filter values applies to every action of the recipient.
 - **`PaymentEventHandler` throws `RuntimeException("Action not found")`** when a payment references a non-existent action — this is intentional.
 - **`LinkActions`** always returns `new Amount(0, 0, "RUB")` regardless of the request — the actual amount is computed downstream.
 - **`ActionController.getActions`** returns 401 when `recipientId` is empty (not 400).

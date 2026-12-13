@@ -1,5 +1,6 @@
 package io.github.opendonationassistant.repository;
 
+import io.github.opendonationassistant.commons.Amount;
 import io.github.opendonationassistant.events.config.ConfigCommand;
 import io.github.opendonationassistant.events.config.ConfigCommandSender;
 
@@ -46,6 +47,16 @@ public class Action {
     this.data = data.withEnabled(false);
     repository.update(data);
     return deleteConfig();
+  }
+
+  public CompletableFuture<Action> update(
+    String name,
+    Amount amount,
+    String category
+  ) {
+    this.data = data.withDetails(name, amount, category);
+    repository.update(data);
+    return updateConfig().thenApply(unused -> this);
   }
 
   private CompletableFuture<Void> deleteConfig() {

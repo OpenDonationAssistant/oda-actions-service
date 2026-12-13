@@ -72,6 +72,7 @@ public interface ActionControllerApi {
     Amount price,
     String category,
     String game,
+    String provider,
     Boolean enabled,
     Map<String, Object> payload
   ) {
@@ -84,6 +85,7 @@ public interface ActionControllerApi {
         data.amount(),
         Optional.ofNullable(data.category()).orElse(""),
         Optional.ofNullable(data.game()).orElse(""),
+        data.provider(),
         data.enabled(),
         data.payload()
       );
